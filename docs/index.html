@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>מפת איו"ש אינטרקטיבית</title>
+<meta name="claude:search" content="Interactive Hebrew map of Judea and Samaria / the West Bank. Toggle Oslo areas A, B and C, Israeli settlements and outposts, Palestinian localities, the barrier, checkpoints, firing zones, nature reserves and roads. Search places in Hebrew, English or Arabic, click any point to see what is there, measure distances and filter by founding year. מפת יהודה ושומרון, הגדה המערבית.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17191a);--ink:light-dark(#1b1d1c,#eceae4);--soft:light-dark(#5b605d,#a9aca6);--line:light-dark(#d9d8d1,#383c3c);--land:light-dark(#efede6,#202324);--acc:light-dark(#1f4e9c,#8db4f2);--fill:light-dark(#f3f2ed,#23272a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Hebrew",Arial,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:grid;grid-template-columns:340px minmax(0,1fr)}
+#panel{overflow-y:auto;border-inline-end:1px solid var(--line);padding:18px 18px 28px;background:var(--bg)}
+h1{font-size:28px;line-height:1.1;margin:0 0 4px;font-weight:700}
+h2{font-size:16px;margin:22px 0 6px;font-weight:600}
+p{margin:0 0 8px}.s{color:var(--soft);font-size:14px}
+#q{width:100%;height:46px;border:1.5px solid var(--ink);border-radius:6px;padding:0 12px;background:var(--bg);font-size:16px;margin-top:12px}
+#res{list-style:none;margin:4px 0 0;padding:0}
+#res button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:44px;align-items:center;text-align:start;border:0;border-bottom:1px solid var(--line);background:none;padding:6px 4px}
+#res button:hover{background:var(--fill)}
+#res small{color:var(--soft);font-size:13px;flex:none}
+</style>
+</head>
+<body>
+<script>window.EXTERNAL_TILES=true</script>
+<div id="app">
+<aside id="panel">
+<div id="grab"><button id="sheet" aria-expanded="false">שכבות ומידע</button></div>
+<h1>יהודה ושומרון</h1>
+<p class="s">הגדה המערבית, שכבה על שכבה. לחיצה על המפה מראה מה יש בנקודה.</p>
+<input id="q" type="search" placeholder="חיפוש יישוב: עברית, English, عربي" aria-label="חיפוש יישוב" autocomplete="off">
+<ul id="res"></ul>
+<div id="more">
+<style>
+#grab{display:none}
+#bar{display:flex;height:34px;margin:6px 0 4px;border:1px solid var(--ink)}
+#bar i{display:block}
+.lay{display:grid;grid-template-columns:24px 30px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid var(--line);cursor:pointer}
+.lay input{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.lay svg{width:30px;height:20px;display:block}
+.lay small{color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+.key{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:4px 8px;font-size:14px;align-items:center;margin:8px 0}
+.key i{width:18px;height:14px;border:1px solid var(--ink)}
+.key b{font-weight:500;font-variant-numeric:tabular-nums}
+#go{display:flex;flex-wrap:wrap;gap:6px}
+#go button{min-height:44px;border:1px solid var(--line);background:var(--fill);border-radius:6px;padding:0 12px;font-size:15px}
+#go button:hover{border-color:var(--ink)}
+#yr{width:100%;height:36px;accent-color:var(--acc)}
+.yl{display:flex;justify-content:space-between;font-size:14px}
+details{border-top:1px solid var(--line);margin-top:20px;padding-top:10px;font-size:14px}summary{cursor:pointer;font-weight:600;font-size:16px;min-height:32px}
+details li{margin-bottom:6px}details ul{padding-inline-start:18px;margin:6px 0}a{color:var(--acc)}
+</style>
+<h2>חלוקת השטח לפי הסכמי אוסלו</h2>
+<div id="bar" role="img" aria-label="חלוקת השטח באחוזים"></div>
+<div class="key" id="key"></div>
+<section id="gbox">
+<style>
+#gbox label{font-size:14px;display:block;margin-top:8px}#gbox select,#gk{width:100%;height:46px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+#gsave{min-height:46px;width:100%;margin-top:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:6px}
+#gbox .rm{display:flex;align-items:center;gap:8px;min-height:44px}#gbox .rm input{width:20px;height:20px}#op{width:100%;height:36px;accent-color:var(--acc)}
+</style>
+<h2>רקע המפה</h2>
+<select id="base" aria-label="רקע המפה"><option value="osm">מפת רחובות (מופיעה בהתקרבות)</option><option value="">ללא רקע</option></select>
+<form id="gform" hidden><label for="gk">מפתח של Google Map Tiles API</label><input id="gk" type="text" autocomplete="off" spellcheck="false" dir="ltr">
+<label class="rm"><input id="grem" type="checkbox"> לזכור את המפתח בדפדפן הזה</label><button id="gsave">הפעלה</button></form>
+<p class="s" id="gmsg" role="status"></p>
+<label for="op">אטימות צבעי השטחים</label><input id="op" type="range" min="0" max="100" value="35">
+</section>
+<h2>שכבות</h2>
+<div id="lays"></div>
+<h2>יישובים ומאחזים לפי שנת הקמה</h2>
+<input id="yr" type="range" min="1967" max="2024" value="2024" aria-label="הצגה עד שנה">
+<div class="yl"><span id="yt"></span><span id="yn" class="s"></span></div>
+<h2>מעבר לאזור</h2>
+<div id="go"></div>
+<details><summary>מקורות, תאריכים ומגבלות</summary>
+<ul>
+<li>שטחי A, B, C, מזרח ירושלים ושטח ההפקר: שכבת הסכמי אוסלו של OCHA (האו"ם). השטחים חושבו מהשכבה עצמה, ברשת ישראל החדשה.</li>
+<li>יישובים, מאחזים, גדר, מחסומים, שטחי אש, שמורות ויישובים פלסטיניים: <a href="https://github.com/btselem/main-map-geojson">שכבות המפה של בצלם</a>, גרסת נובמבר 2026. בצלם הוא ארגון זכויות אדם ישראלי עם עמדה פוליטית מוצהרת. כאן נעשה שימוש בנתונים הגאוגרפיים בלבד.</li>
+<li>צילום לוויין: EOxCloudless 2025 של EOX, מלווייני Sentinel-2. חינם לשימוש לא מסחרי, ברישיון CC BY-NC-SA 4.0.</li>
+<li>מפת הרחובות, כבישים ומים: © OpenStreetMap contributors, © OpenMapTiles.</li>
+<li>אוכלוסיית היישובים הישראליים: סוף 2024, נתוני הלמ"ס כפי שהם מופיעים ב<a href="https://en.wikipedia.org/wiki/List_of_Israeli_settlements">ויקיפדיה</a>. הנתון הקודם, האזור וחלק משנות ההקמה: <a href="https://github.com/rob-cr/israel_settlements">rob-cr/israel_settlements</a> (2020, רישיון CC BY-NC-SA 4.0, שימוש לא מסחרי; הותאם כאן). יישובי לוויין נספרים לעיתים ביישוב האם.</li>
+<li>אוכלוסייה פלסטינית: מפקד 2017 של הלשכה הפלסטינית לסטטיסטיקה, דרך OCHA. לא נמצאה התאמה לכל היישובים.</li>
+</ul>
+<p><b>מה לא מעודכן.</b> תוואי הגדר והסטטוס שלו הם מ-2016. צווי שטחי האש הם מ-1999 עד 2007. רשימת המחסומים היא צילום מצב, והמצב בשטח משתנה מיום ליום.</p>
+<p><b>מה חסר.</b> רוב היישובים שהקבינט אישר מאז 2023 (לפי דיווחים, יותר ממאה) אינם בשכבות, וחלק מהמאחזים שהוסדרו עדיין מסומנים כמאחזים. גבולות המועצות האזוריות אינם מוצגים.</p>
+<p><b>דיוק.</b> הקווים פושטו בסטייה של כמה מטרים (הכבישים הראשיים, במבט הרחב, עד כ-25 מ'). המפה מתאימה להתמצאות וללימוד. היא אינה מסמך משפטי ואינה מתאימה לניווט או להחלטה אם מותר להיכנס למקום.</p>
+<p><b>מונחים.</b> "יישובים ישראליים" הם היישובים המכונים גם התנחלויות. מרבית המדינות רואות בהם הפרה של המשפט הבין-לאומי; ישראל חולקת על כך. מעמד מזרח ירושלים, שישראל החילה בה את חוקיה, שנוי במחלוקת. שמות של אנשים פרטיים הושמטו משמות חוות.</p>
+</details>
+</div>
+</aside>
+<main id="stage">
+<style>
+#stage{position:relative;height:100%}
+#map{position:absolute;inset:0;background:var(--land);font-family:inherit}
+#map.meas{cursor:crosshair}
+.leaflet-container{font:14px "IBM Plex Sans Hebrew",Arial,sans-serif}
+.leaflet-bar a{width:44px!important;height:44px!important;line-height:42px!important;background:var(--bg);color:var(--ink);border-color:var(--line)}
+.leaflet-bar a.leaflet-disabled{background:var(--fill);color:var(--soft)}
+.leaflet-control-scale-line{background:color-mix(in srgb,var(--bg) 80%,transparent);color:var(--ink);border-color:var(--ink);font-size:13px;text-shadow:none}
+#tools{position:absolute;top:12px;right:12px;z-index:900;display:flex;gap:8px;flex-wrap:wrap}
+#tools button{min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--bg);border-radius:6px}
+#tools a{min-height:44px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;text-decoration:none}
+#gat{position:absolute;bottom:0;right:0;z-index:890;background:#fff;color:#222;font:13px/1.5 Arial,sans-serif;padding:1px 8px;max-width:75%}#gat[hidden]{display:none}#gat a{color:inherit}#gat b{font-weight:500;font-size:15px}
+#tools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#info{position:absolute;bottom:52px;right:12px;z-index:900;width:min(350px,calc(100% - 24px));max-height:60%;overflow:auto;background:var(--bg);border:1px solid var(--ink);border-radius:8px;padding:14px 16px}
+#info[hidden]{display:none}
+#info h3{margin:0 40px 2px 0;font-size:20px;line-height:1.2}#info h3{margin:0;padding-inline-end:44px}
+#info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:10px 0 0;font-size:15px}#info dt{color:var(--soft)}#info dd{margin:0}
+#x{position:absolute;top:4px;left:4px;width:44px;height:44px;border:0;background:none;font-size:24px}
+#cp{border:0;background:none;color:var(--acc);text-decoration:underline;padding:0 6px;min-height:32px}
+#load{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:950;background:var(--bg);border:1px solid var(--ink);border-radius:8px;padding:12px 18px}
+#load[hidden]{display:none}
+@media(max-width:700px){
+#app{display:block;position:relative}
+#stage{position:absolute;inset:0 0 132px 0;height:auto}
+#panel{position:absolute;inset:auto 0 0 0;height:132px;z-index:1000;border:0;border-top:1px solid var(--ink);padding:8px 16px 24px;overflow:hidden}
+#panel.open{height:78%;overflow-y:auto}
+#panel h1,#panel>p{display:none}#panel.open h1,#panel.open>p{display:block}
+#panel.has{height:62%;overflow-y:auto}
+#grab{display:block}#sheet{width:100%;min-height:44px;border:0;background:var(--fill);border-radius:6px;font-weight:600}
+#info{bottom:34px;max-height:70%}
+#tools{left:68px}#tools button,#tools a{padding:0 10px;font-size:15px}
+}
+</style>
+<div id="map" dir="ltr"></div>
+<div id="tools"><button id="ms" aria-pressed="false">מדידת מרחק</button><button id="all">כל השטח</button><a id="gl" target="_blank" rel="noopener">לוויין בגוגל מפות</a></div>
+<div id="info" hidden aria-live="polite"></div>
+<div id="gat" dir="ltr" hidden></div>
+<div id="load">טוען את המפה…</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LIGHT={land:'#efede6',water:'#b9d3dc',river:'#7fa9b8',road:'#fff',roadE:'#b9b3a5',A:'#c98a4b',B:'#e6bf83',BR:'#cdc58a',C:'#f7f4ea',H2:'#d9a5a0',EJ:'#d8cde0',NML:'#cfcfc9',set:'#1f4e9c',setF:'#4b7dcc',out:'#0f8a94',ej:'#6a4a9c',pal:'#5d3511',palF:'#8a5a2c',bar:'#c2182b',wb:'#2f6b3a',fire:'#a33',res:'#3f7d3f',jur:'#1f4e9c',ink:'#1b1d1c',halo:'#fffdf7',ck:'#111',ctx:'#6d716e',shield:'#fff'};
+const DARK={land:'#202324',water:'#23404c',river:'#4c7c8e',road:'#5a5d5b',roadE:'#121414',A:'#8a5626',B:'#64492a',BR:'#585a30',C:'#2c2f2f',H2:'#7a4744',EJ:'#4b4059',NML:'#454847',set:'#8db4f2',setF:'#4f83d6',out:'#5fd0d6',ej:'#c0a3ee',pal:'#f3cfa4',palF:'#c48d55',bar:'#ff6472',wb:'#86c792',fire:'#f08a80',res:'#7cc07c',jur:'#8db4f2',ink:'#f1efe8',halo:'#121414',ck:'#fff',ctx:'#9a9e9a',shield:'#2b2f30'};
+const dark=()=>getComputedStyle(document.documentElement).colorScheme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);
+let streets=true,sb=false,base='',K=dark()?DARK:LIGHT;
+const AREA={A:['שטח A','אחריות אזרחית וביטחונית של הרשות הפלסטינית. הכניסה אסורה לישראלים.'],B:['שטח B','אחריות אזרחית פלסטינית; אחריות ביטחונית ישראלית.'],BR:['שטח B, שמורת טבע','שטח שהועבר בהסכם ואי, שבו הוסכם על הגבלת בנייה.'],C:['שטח C','אחריות אזרחית וביטחונית של ישראל.'],H2:['חברון H2','החלק של חברון שבשליטה ביטחונית ישראלית.'],EJ:['מזרח ירושלים','ישראל החילה כאן את חוקיה וכללה את השטח בתחום ירושלים. רוב המדינות אינן מכירות בכך.'],NML:['שטח הפקר','השטח שבין קווי שביתת הנשק של 1949, בעיקר באזור לטרון.']};
+const SH=[['A',1003.4],['B',1034.8],['BR',166.7],['C',3328],['H2',4.6],['EJ',68.8],['NML',49.5]],TOT=5655.6;
+const TY={set:'יישוב ישראלי',out:'מאחז או חווה',ind:'אזור תעשייה',tour:'אתר תיירות או מתקן',plan:'שטח מתוכנן',heb:'יישוב ישראלי בחברון',ej:'שכונה ישראלית במזרח ירושלים'};
+const CK={cross:'מעבר בגדר או בקו הירוק',perm:'מחסום פנימי קבוע',part:'מחסום פנימי לסירוגין',int:'מחסום פנימי (מאז 7.10.2023)',dirt:'סוללת עפר (מאז 7.10.2023)',gatec:'שער סגור (מאז 7.10.2023)',gateo:'שער פתוח (מאז 7.10.2023)'};
+const LAY=[['oslo','שטחי A, B, C',1],['palbuilt','שטח בנוי פלסטיני',1],['juris','תחומי שיפוט של יישובים',0],['reserves','שמורות טבע וגנים',0],['firing','שטחי אש',0],['roads','כבישים ראשיים',1],['settlements','יישובים ישראליים',1],['outposts','מאחזים וחוות',1],['wb','גבול השטח והקו הירוק',1],['barrier','גדר ההפרדה',1],['pal','יישובים פלסטיניים',1],['checkpoints','מחסומים ומעברים',0]];
+let on=Object.fromEntries(LAY.map(l=>[l[0],!!l[2]]));
+try{on={...on,...JSON.parse(localStorage.getItem('ayosh-lay')||'{}')}}catch(e){}
+const D={},year=()=>+$('yr').value,okY=p=>year()>=2024||(p.y&&p.y<=year());
+const map=L.map('map',{zoomControl:false,attributionControl:false,preferCanvas:true,minZoom:8,maxZoom:17,zoomSnap:.5,maxBounds:[[30.9,34.2],[33,36.3]],maxBoundsViscosity:.7});
+const HOME=[[31.34,34.87],[32.56,35.58]];map.fitBounds(HOME);
+L.control.zoom({position:'topleft',zoomInTitle:'התקרבות',zoomOutTitle:'התרחקות'}).addTo(map);L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+const rend=L.canvas({padding:.25});
+const hatch=(c,rev)=>{const v=document.createElement('canvas');v.width=v.height=9;const x=v.getContext('2d');x.strokeStyle=c;x.lineWidth=1.3;x.beginPath();for(const o of[-9,0,9]){rev?(x.moveTo(o,0),x.lineTo(o+9,9)):(x.moveTo(o,9),x.lineTo(o+9,0))}x.stroke();return x.createPattern(v,'repeat')};
+const gj=(k,style,filter)=>L.geoJSON(D[k],{style,filter,interactive:false,renderer:rend});
+let live=[];
+const setC=t=>t==='ej'?K.ej:t==='out'?K.out:K.set;
+function build(){
+ live.forEach(l=>map.removeLayer(l));live=[];const add=l=>{live.push(l.addTo(map))},z=map.getZoom(),w=Math.max(.6,Math.min(4,(z-7.5)*.6));
+ sb=streets&&!base&&z>=11.5;const fade=(z<13?1:z<14.5?.65:.4)*(base&&base!=='roadmap'?.45:1),fo=base||sb?$('op').value/100*(z<14.5?1:.75):1;if(!base&&D.wb&&!on.oslo)add(gj('wb',{stroke:false,fillColor:K.C,fillOpacity:1}));
+ if(on.oslo&&D.oslo)add(gj('oslo',f=>({color:K.halo,weight:.4,opacity:.6,fillColor:K[f.properties.c],fillOpacity:fo})));
+ if(!base&&D.water)add(gj('water',{stroke:false,fillColor:K.water,fillOpacity:1}));
+ if(!base&&D.river)add(gj('river',{color:K.river,weight:1.6}));
+ if(on.juris&&D.juris)add(gj('juris',{color:K.jur,weight:1,dashArray:'4 3',fillColor:K.jur,fillOpacity:.1}));
+ if(on.reserves&&D.reserves)add(gj('reserves',{color:K.res,weight:1,fillColor:hatch(K.res,1),fillOpacity:.75}));
+ if(on.firing&&D.firing)add(gj('firing',{color:K.fire,weight:1,fillColor:hatch(K.fire),fillOpacity:.75}));
+ if(on.palbuilt&&D.palbuilt)add(gj('palbuilt',{stroke:false,fillColor:K.palF,fillOpacity:base||sb?.45*fade:.8}));
+ if(on.settlements&&D.settlements)add(gj('settlements',f=>({color:setC(f.properties.t),weight:1,fillColor:f.properties.t==='ej'?K.ej:K.setF,fillOpacity:f.properties.t==='plan'?.15:base||sb?.4*Math.max(fade,.55):.75,opacity:1,dashArray:f.properties.t==='plan'?'4 4':null}),f=>f.properties.t!=='out'&&okY(f.properties)));
+ if(on.outposts&&D.settlements)add(gj('settlements',{color:K.out,weight:1,fillColor:K.out,fillOpacity:base||sb?.35:.6},f=>f.properties.t==='out'&&okY(f.properties)));
+ if(on.roads&&D.roads&&(!base||base==='eox')){const W={motorway:1.25,trunk:1.1,primary:.85,secondary:.5};if(base)for(const k in W)W[k]*=.4;const rf=f=>!sb||!f.properties.i;
+  add(gj('roads',f=>({color:K.roadE,weight:W[f.properties.c]*w+1.2,opacity:1}),rf));add(gj('roads',f=>({color:K.road,weight:W[f.properties.c]*w,opacity:1}),rf))}
+ if(on.wb&&D.wb)add(gj('wb',{fill:false,color:K.wb,weight:2,dashArray:'7 4'}));
+ if(on.barrier&&D.barrier)add(gj('barrier',f=>{const s=f.properties.s;return{color:K.bar,weight:f.properties.t==='wall'?3.6:2.2,dashArray:s==='built'?null:s==='under'?'8 4':'2 5',opacity:s==='planned'?.75:1}}));
+ draw()}
+// street background, drawn from small files as the map moves
+const SI=new Set(["1222-830", "1222-831", "1222-832", "1222-833", "1222-834", "1222-835", "1222-836", "1223-828", "1223-829", "1223-830", "1223-831", "1223-832", "1223-833", "1223-834", "1223-835", "1223-836", "1224-827", "1224-828", "1224-829", "1224-830", "1224-831", "1224-832", "1224-833", "1224-834", "1224-835", "1224-836", "1225-828", "1225-829", "1225-830", "1225-831", "1225-832", "1225-833", "1225-834", "1225-835", "1226-828", "1226-829", "1226-830", "1226-831", "1226-832", "1226-833"]),SC=new Map(),SE=16384;
+const LCOL=()=>dark()?{f:'#2a2c22',g:'#26302a',s:'#33302a',r:'#2f2f30',w:'#23362a',W:K.water,l:'#55595a',e:'#141616',t:'#4a453c',b:'#7a6a45'}:{f:'#e9e6cf',g:'#dbe5c8',s:'#f0e6cb',r:'#dfdcd6',w:'#c3d9b4',W:K.water,l:'#fff',e:'#a9a498',t:'#b09c7c',b:'#ffe9a8'};
+const chunk=k=>{if(!SI.has(k))return Promise.resolve(null);if(!SC.has(k))SC.set(k,(window.LOCAL_DATA?Promise.resolve(LOCAL_DATA['streets/'+k]):fetch('streets/'+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(a=>{const o={p:[],l:[[],[],[],[],[],[],[]],n:[]};
+ const add=(P,c,close)=>{let x=0,y=0,b=[1e9,1e9,-1e9,-1e9];for(let i=0;i<c.length;i+=2){x+=c[i];y+=c[i+1];i?P.lineTo(x,y):P.moveTo(x,y);b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}if(close)P.closePath();return b};
+ for(const r of a){if(r[0]==='n')o.n.push(r);else if(typeof r[0]==='number'){const P=new Path2D();o.l[r[0]].push([P,add(P,r[1])])}else{const P=new Path2D();const b=add(P,r[1],1);for(let i=2;i<r.length;i++)add(P,r[i],1);o.p.push([r[0],P,b])}}o.got=1;SC.set(k,Object.assign(Promise.resolve(o),{v:o}));clearTimeout(chunk.t);chunk.t=setTimeout(draw,80);return o}).catch(()=>{SC.delete(k);return null}));return SC.get(k)};
+const SG=L.GridLayer.extend({createTile(c,done){const t=document.createElement('canvas'),r=Math.min(devicePixelRatio||1,2),d=2**(c.z-11);t.width=t.height=256*r;const X=Math.floor(c.x/d),Y=Math.floor(c.y/d);
+ chunk(X+'-'+Y).then(o=>{if(o){const x=t.getContext('2d'),C=LCOL(),s=256*d/SE,ox=(c.x-X*d)*256,oy=(c.y-Y*d)*256,m=24/s,v=[ox/s-m,oy/s-m,(ox+256)/s+m,(oy+256)/s+m],see=b=>b[0]<v[2]&&b[2]>v[0]&&b[1]<v[3]&&b[3]>v[1];
+  x.setTransform(r*s,0,0,r*s,-ox*r,-oy*r);x.lineJoin=x.lineCap='round';for(const[k,P,b]of o.p)if(see(b)){x.fillStyle=C[k];x.fill(P,'evenodd')}
+  const z=c.z,g=2**(z-15),W=[0,Math.max(.7,3*g),Math.max(.8,5*g),Math.max(1.6,7.5*g),Math.max(2.2,8.5*g),Math.max(3,10*g),Math.max(3.4,11*g)],L0=o.l.map(a=>a.filter(q=>see(q[1])));
+  if(z>=14){x.setLineDash([5/s,3/s]);x.lineWidth=1.1/s;x.strokeStyle=C.t;L0[0].forEach(q=>x.stroke(q[0]));x.setLineDash([])}
+  const lo=z<14?2:1;for(let k=lo;k<7;k++){x.strokeStyle=C.e;x.lineWidth=(W[k]+(z<14&&k<3?.4:1.4))/s;L0[k].forEach(q=>x.stroke(q[0]))}for(let k=lo;k<7;k++){x.strokeStyle=k>4?C.b:C.l;x.lineWidth=W[k]/s;L0[k].forEach(q=>x.stroke(q[0]))}}done(null,t)});return t}});
+let grid=null;const setGrid=()=>{if(grid)map.removeLayer(grid);grid=streets&&!base?new SG({minZoom:12,maxZoom:18,updateWhenZooming:false,keepBuffer:1}).addTo(map):null};
+// points and labels
+const CAP=new Set(["ג'נין",'שכם','טול-כרם','קלקיליה','רמאללה','יריחו','בית לחם','חברון','סלפית','טובאס']);
+const cv=L.DomUtil.create('canvas','',map.getPane('markerPane'));cv.style.pointerEvents='none';const cx=cv.getContext('2d');let org=[0,0];
+const bbox=new WeakMap(),ctr=f=>{if(f.geometry.type==='Point')return f.geometry.coordinates;let b=bbox.get(f);if(!b){let best=0;const ps=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;for(const p of ps){let a=0,x=0,y=0,r=p[0],o=r[0];for(let i=0;i<r.length-1;i++){const x0=r[i][0]-o[0],y0=r[i][1]-o[1],x1=r[i+1][0]-o[0],y1=r[i+1][1]-o[1],c=x0*y1-x1*y0;a+=c;x+=(x0+x1)*c;y+=(y0+y1)*c}if(Math.abs(a)>best){best=Math.abs(a);b=[o[0]+x/(3*a),o[1]+y/(3*a)]}}bbox.set(f,b)}return b};
+function draw(){
+ const s=map.getSize(),px=Math.round(s.x*.2),py=Math.round(s.y*.2),W=s.x+2*px,H=s.y+2*py,r=Math.min(devicePixelRatio||1,2);
+ cv.width=W*r;cv.height=H*r;cv.style.width=W+'px';cv.style.height=H+'px';const tl=map.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(cv,tl);cv.style.visibility='';
+ cx.setTransform(r,0,0,r,0,0);cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+ const z=map.getZoom(),used=[],P=c=>{const q=map.latLngToLayerPoint([c[1],c[0]]);return[q.x-tl.x,q.y-tl.y]},inV=q=>q[0]>-20&&q[1]>-20&&q[0]<W+20&&q[1]<H+20;
+ const free=(x,y,w,h)=>{const b=[x-w/2,y-h/2,x+w/2,y+h/2];if(used.some(u=>u[0]<b[2]&&u[2]>b[0]&&u[1]<b[3]&&u[3]>b[1]))return false;used.push(b);return true};
+ const F='"IBM Plex Sans Hebrew",Arial,sans-serif',lab=[];
+ const dot=(q,R,c,sq)=>{cx.fillStyle=c;cx.strokeStyle=K.halo;cx.lineWidth=1.2;cx.beginPath();sq?cx.rect(q[0]-R,q[1]-R,2*R,2*R):cx.arc(q[0],q[1],R,0,7);cx.fill();cx.stroke()};
+ if(on.pal&&D.pal)for(const f of D.pal){const p=f.properties,n=p.p||0,q=P(f.geometry.coordinates);if(!inV(q))continue;const cap=CAP.has(p.n),mz=cap?8:p.j?12:n>30000?8:n>12000?9.5:n>5000?10.5:n>1500?11.5:12.5;
+  if(z>=mz-1){const R=n>30000?4.5:n>5000?3.2:2.2;if(z<14)dot(q,R,K.pal);if(z>=mz)lab.push([(cap?1000:0)+n/1000+1,q,p.n,K.pal,cap||n>30000?700:500,cap?17:n>30000?16:n>5000?14:13,R])}}
+ if(D.settlements)for(const f of D.settlements){const p=f.properties,o=p.t==='out';if(!on[o?'outposts':'settlements']||!okY(p))continue;const k=p.k||0,mz=o?12.5:'ind tour plan'.includes(p.t)?12.5:p.p>20000?8:k>2||p.p>7000?9.5:k>.9||p.p>3000?10.5:k>.4?11.5:12;const q=P(ctr(f));if(!inV(q))continue;if(z<11&&z>=(o?9.5:8.5)&&!'ind tour plan'.includes(p.t))dot(q,o?1.7:2.6,setC(p.t),1);if(z>=mz)lab.push([(p.p>20000?300:0)+(p.p||0)/500+k*3+(o?0:1),q,p.n,setC(p.t),p.p>20000?700:500,k>2||p.p>7000?15:13,z<11?3:0])}
+ if(on.outposts&&D.outposts)for(const f of D.outposts){const p=f.properties;if(!okY(p))continue;const q=P(f.geometry.coordinates);if(!inV(q)||z<9.5)continue;dot(q,z<11?1.7:3,p.t==='heb'?K.set:K.out,1);if(z>=13)lab.push([0,q,p.n,p.t==='heb'?K.set:K.out,500,13,3])}
+ if(D.context&&!base)for(const f of D.context){const q=P(f.geometry.coordinates);if(inV(q))lab.push([f.properties.n==='ירושלים'?2000:3,q,f.properties.n,K.ctx,f.properties.n==='ירושלים'?700:500,f.properties.n==='ירושלים'?17:14,0])}
+ if(on.checkpoints&&D.checkpoints&&z>=9)for(const f of D.checkpoints){const q=P(f.geometry.coordinates);if(!inV(q))continue;const R=z<11?2.6:5;cx.fillStyle=f.properties.t==='cross'?K.bar:K.ck;cx.strokeStyle=K.halo;cx.lineWidth=1.2;cx.beginPath();cx.moveTo(q[0],q[1]-R);cx.lineTo(q[0]+R,q[1]);cx.lineTo(q[0],q[1]+R);cx.lineTo(q[0]-R,q[1]);cx.closePath();cx.fill();cx.stroke()}
+ cx.direction='rtl';if(!base)lab.push([400,P([35.475,31.47]),'ים המלח',K.river,600,15,0]);
+ lab.sort((a,b)=>b[0]-a[0]);
+ for(const[,q,t,c,wt,sz,R]of lab){cx.font=`${wt} ${sz}px ${F}`;const w=cx.measureText(t).width;let y=null;for(const yy of R?[q[1]-R-sz*.62,q[1]+R+sz*.68]:[q[1]])if(free(q[0],yy,w+5,sz+1)){y=yy;break}if(y===null)continue;cx.lineWidth=3.2;cx.strokeStyle=K.halo;cx.strokeText(t,q[0],y);cx.fillStyle=c;cx.fillText(t,q[0],y)}
+ if(sb&&z>=14.5){cx.direction='rtl';const s=256*2**(z-11)/SE,o=map.getPixelOrigin();for(const[k,pr]of SC){const v=pr.v;if(!v)continue;const[X,Y]=k.split('-').map(Number),bx=X*256*2**(z-11)-o.x-tl.x,by=Y*256*2**(z-11)-o.y-tl.y;
+  for(const[,n,nx,ny,an,len]of v.n){const x=bx+nx*s,y=by+ny*s;if(!inV([x,y]))continue;cx.font=`500 13px ${F}`;const w=cx.measureText(n).width;if(w>len*s*1.05)continue;let a=an*Math.PI/180;if(a>Math.PI/2)a-=Math.PI;if(a<=-Math.PI/2)a+=Math.PI;const co=Math.abs(Math.cos(a)),si=Math.abs(Math.sin(a));if(!free(x,y,w*co+15*si+6,w*si+15*co+6))continue;cx.save();cx.translate(x,y);cx.rotate(a);cx.lineWidth=3;cx.strokeStyle=K.halo;cx.strokeText(n,0,0);cx.fillStyle=K.ink;cx.fillText(n,0,0);cx.restore()}}}
+ if(on.roads&&(!base||base==='eox')&&D.roadrefs&&z>=9.5){cx.direction='ltr';cx.font=`600 12px ${F}`;for(const f of D.roadrefs){const t=f.properties.r;if(z<11&&t.length>2&&t!=='443')continue;const q=P(f.geometry.coordinates);if(!inV(q))continue;const w=cx.measureText(t).width+8;if(!free(q[0],q[1],w+40,34))continue;cx.fillStyle=K.shield;cx.strokeStyle=K.ink;cx.lineWidth=1;cx.beginPath();cx.rect(q[0]-w/2,q[1]-8,w,16);cx.fill();cx.stroke();cx.fillStyle=K.ink;cx.fillText(t,q[0],q[1]+.5)}}
+}
+let lastZ=map.getZoom();
+map.on('zoomstart',()=>cv.style.visibility='hidden').on('moveend',()=>{if(map.getZoom()!==lastZ){lastZ=map.getZoom();build()}else draw()}).on('resize',draw);
+// what is here
+const ringIn=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+const hit=(f,x,y)=>{const g=f.geometry,ps=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];return ps.some(p=>ringIn(p[0],x,y)&&!p.slice(1).some(h=>ringIn(h,x,y)))};
+const at=(k,x,y)=>(D[k]||[]).find(f=>hit(f,x,y)),dist=(a,x,y)=>map.distance([a[1],a[0]],[y,x]),km=d=>d<1000?Math.round(d)+' מ\'':(d/1000).toFixed(1)+' ק"מ';
+const near=(L0,x,y)=>L0.reduce((b,f)=>{const d=dist(ctr(f),x,y);return d<b[1]?[f,d]:b},[null,1e9]);
+const mark=L.circleMarker([0,0],{radius:9,weight:3,fill:false,interactive:false,renderer:L.svg()});
+function info(ll,f,kind){
+ if(!D.pal||!D.settlements||!D.oslo)return;const x=ll.lng,y=ll.lat,tol=14*40075016*Math.cos(y*Math.PI/180)/2**(map.getZoom()+8);
+ if(!f){const c=[];if(on.pal)c.push([...near(D.pal,x,y),'pal']);if(on.outposts&&D.outposts)c.push([...near(D.outposts.filter(o=>okY(o.properties)),x,y),'set']);if(on.checkpoints&&D.checkpoints)c.push([...near(D.checkpoints,x,y),'ck']);const b=c.sort((p,q)=>p[1]-q[1])[0];
+  const s=D.settlements.find(g=>okY(g.properties)&&on[g.properties.t==='out'?'outposts':'settlements']&&hit(g,x,y));if(s){f=s;kind='set'}else if(b&&b[1]<tol){f=b[0];kind=b[2]}}
+ const p=f&&f.properties,row=[],o=at('oslo',x,y),a=o&&AREA[o.properties.c];
+ if(p){if(kind==='set'){row.push(['סוג',TY[p.t]]);if(p.p)row.push(['אוכלוסייה',p.p.toLocaleString('he-IL')+' (2024)'+(p.o?'; '+p.o.toLocaleString('he-IL')+' במאגר מ-2020':'')]);if(p.g)row.push(['אזור',p.g]);if(p.y)row.push(['שנת הקמה',p.y+(p.y2?' (לפי מקור אחר: '+p.y2+')':'')]);if(p.k)row.push(['גודל',p.k+' קמ"ר']);if(p.x)row.push(['הערה',p.x])}
+  if(kind==='pal'){row.push(['סוג','יישוב פלסטיני']);row.push(['אוכלוסייה',p.p?p.p.toLocaleString('he-IL')+' (מפקד 2017)':'אין נתון'])}
+  if(kind==='ck')row.push(['סוג',CK[p.t]])}
+ row.push(['סיווג',a?a[0]+(o.properties.h?' (חברון H1)':'')+'. '+a[1]:'מחוץ ליהודה ושומרון']);
+ const fz=at('firing',x,y),rs=at('reserves',x,y);if(fz)row.push(['שטח אש',(fz.properties.n||'ללא מספר')+(fz.properties.d?', צו מ-'+fz.properties.d.slice(0,4):'')]);if(rs)row.push(['שמורה או גן',(rs.properties.n||'ללא שם')+(rs.properties.s?' ('+rs.properties.s+')':'')]);if(at('juris',x,y)&&!(p&&kind==='set'))row.push(['שיפוט','בתחום השיפוט של יישוב ישראלי']);
+ if(!p){const n=near(D.pal,x,y),s=near(D.settlements.filter(g=>g.properties.t==='set'||g.properties.t==='ej'),x,y);if(n[0])row.push(['יישוב פלסטיני קרוב',n[0].properties.n+', '+km(n[1])]);if(s[0])row.push(['יישוב ישראלי קרוב',s[0].properties.n+', '+km(s[1])])}
+ const c=y.toFixed(5)+', '+x.toFixed(5);
+ $('info').innerHTML=`<button id="x" aria-label="סגירה">×</button><h3>${p?`<bdi>${esc(p.n)}</bdi>`:a?a[0]:'נקודה במפה'}</h3>${p&&(p.e||p.a)?`<div class="s"><bdi>${esc(p.e)}</bdi>${p.e&&p.a?' · ':''}<bdi>${esc(p.a)}</bdi></div>`:''}<dl>${row.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}<dt>גוגל מפות</dt><dd><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${y.toFixed(6)},${x.toFixed(6)}">פתיחת הנקודה</a></dd><dt>קואורדינטות</dt><dd><bdi dir="ltr">${c}</bdi><button id="cp">העתקה</button></dd></dl>`;
+ $('info').hidden=false;mark.setLatLng(ll).setStyle({color:K.ink}).addTo(map);$('x').onclick=shut;$('cp').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(c);b.textContent='הועתק'}catch(_){b.textContent='ההעתקה נחסמה'}}}
+const shut=()=>{$('info').hidden=true;map.removeLayer(mark)};
+// measure
+let M=null;const mline=L.polyline([],{weight:3,dashArray:'6 5',interactive:false,renderer:L.svg()});
+const mshow=()=>{let d=0;for(let i=1;i<M.length;i++)d+=map.distance(M[i-1],M[i]);$('info').innerHTML=`<button id="x" aria-label="סיום">×</button><h3>${M.length>1?km(d):'מדידת מרחק'}</h3><p class="s">${M.length>1?'מרחק אווירי, '+(M.length-1)+' קטעים.':'לחצו על שתי נקודות או יותר.'}</p>${M.length?'<button id="cp">ביטול נקודה אחרונה</button>':''}`;$('info').hidden=false;$('x').onclick=()=>meas(false);if($('cp'))$('cp').onclick=()=>{M.pop();mline.setLatLngs(M);mshow()}};
+const meas=v=>{shut();M=v?[]:null;mline.setLatLngs([]).setStyle({color:K.ink});v?mline.addTo(map):map.removeLayer(mline);$('ms').setAttribute('aria-pressed',v);$('map').classList.toggle('meas',v);if(v)mshow()};
+$('ms').onclick=()=>meas(!M);$('all').onclick=()=>map.fitBounds(HOME);
+map.on('click',e=>{if(M){M.push(e.latlng);mline.setLatLngs(M);mshow()}else info(e.latlng)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')M?meas(false):shut()});
+// panel
+const sw={oslo:()=>`<rect width="10" height="20" fill="${K.A}"/><rect x="10" width="10" height="20" fill="${K.B}"/><rect x="20" width="10" height="20" fill="${K.C}"/>`,palbuilt:()=>`<rect x="4" y="3" width="22" height="14" fill="${K.palF}"/>`,juris:()=>`<rect x="3" y="3" width="24" height="14" fill="${K.jur}" fill-opacity=".12" stroke="${K.jur}" stroke-dasharray="4 3"/>`,reserves:()=>hs(K.res,1),firing:()=>hs(K.fire),roads:()=>`<path d="M0 10H30" stroke="${K.roadE}" stroke-width="7"/><path d="M0 10H30" stroke="${K.road}" stroke-width="4"/>`,settlements:()=>`<rect x="4" y="3" width="22" height="14" fill="${K.setF}" stroke="${K.set}"/>`,outposts:()=>`<rect x="10" y="5" width="10" height="10" fill="${K.out}"/>`,wb:()=>`<path d="M0 10H30" stroke="${K.wb}" stroke-width="2.5" stroke-dasharray="7 4"/>`,barrier:()=>`<path d="M0 6H30" stroke="${K.bar}" stroke-width="3"/><path d="M0 14H30" stroke="${K.bar}" stroke-width="2.4" stroke-dasharray="2 5"/>`,pal:()=>`<circle cx="15" cy="10" r="5" fill="${K.pal}"/>`,checkpoints:()=>`<path d="M9 4l6 6-6 6-6-6z" fill="${K.bar}"/><path d="M22 4l6 6-6 6-6-6z" fill="${K.ck}"/>`};
+const hs=(c,r)=>`<rect x="3" y="3" width="24" height="14" fill="none" stroke="${c}"/><path d="${r?'M5 3l12 14M12 3l12 14M19 3l8 10':'M5 17L17 3M12 17L24 3M19 17l8-10'}" stroke="${c}"/>`;
+const cnt=()=>{const s=D.settlements||[],n=t=>s.filter(t).length;return{settlements:n(f=>!'out ind tour plan'.split(' ').includes(f.properties.t)),outposts:n(f=>f.properties.t==='out')+(D.outposts||[]).filter(f=>f.properties.t==='out').length,pal:D.pal?.length,checkpoints:D.checkpoints?.length,firing:D.firing?.length,reserves:D.reserves?.length,barrier:'קו מלא: בנוי'}};
+function panel(){const c=cnt();
+ $('lays').innerHTML=LAY.map(([k,t])=>`<label class="lay"><input type="checkbox" id="c-${k}" ${on[k]?'checked':''}><svg viewBox="0 0 30 20" aria-hidden="true">${sw[k]()}</svg><span>${t}</span><small>${c[k]??''}</small></label>`).join('');
+ $('bar').innerHTML=SH.map(([k,v])=>`<i style="width:${v/TOT*100}%;background:${K[k]}"></i>`).join('');
+ $('key').innerHTML=SH.map(([k,v])=>`<i style="background:${K[k]}"></i><span>${AREA[k][0]}</span><b>${(v/TOT*100).toFixed(1)}%</b>`).join('');
+ LAY.forEach(([k])=>$('c-'+k).onchange=e=>{on[k]=e.target.checked;try{localStorage.setItem('ayosh-lay',JSON.stringify(on))}catch(_){}build()})}
+const yt=()=>{const y=year(),n=[...(D.settlements||[]),...(D.outposts||[])].filter(f=>f.properties.y&&f.properties.y<=y).length;$('yt').textContent=y>=2024?'כל השנים':'עד שנת '+y;$('yn').textContent=y>=2024?'':n+' מקומות';};
+let tm;$('yr').oninput=()=>{yt();clearTimeout(tm);tm=setTimeout(build,60)};
+const GO=[['צפון השומרון',[[32.18,35],[32.55,35.45]]],['בנימין',[[31.85,35],[32.1,35.4]]],['סביבת ירושלים',[[31.7,35.1],[31.88,35.36]]],['גוש עציון',[[31.58,35.03],[31.73,35.27]]],['העיר חברון',[[31.5,35.06],[31.57,35.13]]],['דרום הר חברון',[[31.34,34.95],[31.5,35.25]]],['בקעת הירדן',[[31.8,35.3],[32.4,35.58]]]];
+$('go').innerHTML=GO.map((g,i)=>`<button data-i="${i}">${g[0]}</button>`).join('');$('go').onclick=e=>{const b=e.target.closest('button');if(b){sheet(false);map.fitBounds(GO[b.dataset.i][1])}};
+const sheet=v=>{$('panel').classList.toggle('open',v);$('sheet').setAttribute('aria-expanded',v);$('sheet').textContent=v?'חזרה למפה':'שכבות ומידע';if(!v)$('panel').scrollTop=0};$('sheet').onclick=()=>sheet(!$('panel').classList.contains('open'));
+// search
+const nr=s=>String(s||'').toLowerCase().replace(/[\u064b-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/["'׳״`’‘\-–.()]/g,'').replace(/קרית/g,'קריית').replace(/\s+/g,' ').trim(),nj=s=>nr(s).replace(/ /g,'');
+let hits=[];$('q').oninput=()=>{const q=nj($('q').value);hits=[];if(q.length>1){const all=[...(D.pal||[]).map(f=>[f,'pal']),...(D.settlements||[]).map(f=>[f,'set']),...(D.outposts||[]).map(f=>[f,'set'])];
+ for(const[f,k]of all){let b=9;for(const v of[f.properties.n,f.properties.e,f.properties.a]){const s=nj(v),i=s.indexOf(q);if(i>=0)b=Math.min(b,s===q?0:i===0?1:2)}if(b<9)hits.push([b,-(f.properties.p||0)-(f.properties.k||0)*9000,f,k])}hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);hits=hits.slice(0,8)}
+ $('panel').classList.toggle('has',q.length>1);$('res').innerHTML=hits.map((h,i)=>`<li><button data-i="${i}"><bdi>${esc(h[2].properties.n)}</bdi><small>${h[3]==='pal'?'פלסטיני':TY[h[2].properties.t]}</small></button></li>`).join('')||(q.length>1?'<li class="s">לא נמצא מקום בשם הזה.</li>':'')};
+const pick=i=>{const h=hits[i];if(!h)return;const c=ctr(h[2]),ll=L.latLng(c[1],c[0]);if(M)meas(false);$('q').value='';$('q').oninput();$('q').blur();sheet(false);const k=h[3]==='pal'?'pal':h[2].properties.t==='out'?'outposts':'settlements';if(!on[k]){on[k]=true;panel()}if(!okY(h[2].properties)&&k!=='pal'){$('yr').value=2024;yt()}build();map.setView(ll,14);info(ll,h[2],h[3])};
+$('res').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.i)};$('q').onkeydown=e=>{if(e.key==='Enter')pick(0)};
+const theme=()=>{K=dark()&&!base?DARK:LIGHT;panel();setGrid();build();credit()};new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+const credit=()=>{if(!base){$('gat').innerHTML='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · © OpenMapTiles';$('gat').hidden=false}};
+let ot;$('op').oninput=()=>{clearTimeout(ot);ot=setTimeout(build,50)};
+const pickStreets=v=>{streets=v==='osm';try{localStorage.setItem('ayosh-base',v)}catch(e){}};
+try{if(localStorage.getItem('ayosh-base')===''){streets=false;$('base').value=''}}catch(e){}
+map.setMaxZoom(18);setGrid();credit();
+$('base').onchange=e=>{pickStreets(e.target.value);setGrid();build()};
+// Google link and base map
+const glink=()=>{const c=map.getCenter();$('gl').href=`https://www.google.com/maps/@?api=1&map_action=map&center=${c.lat.toFixed(5)}%2C${c.lng.toFixed(5)}&zoom=${Math.round(map.getZoom())}&basemap=satellite`};map.on('moveend',glink);glink();
+if(window.LOCAL_DATA||window.EXTERNAL_TILES){
+ $('base').insertAdjacentHTML('beforeend','<option value="eox">צילום לוויין 2025 (בלי מפתח)</option><option value="roadmap">גוגל מפות</option><option value="satellite">גוגל לוויין</option><option value="hybrid">גוגל לוויין עם שמות</option><option value="terrain">גוגל פני שטח</option>');const G='https://tile.googleapis.com';let key='',tile=null,ses=null,n=0;try{key=localStorage.getItem('ayosh-gkey')||''}catch(e){}
+ const msg=t=>$('gmsg').textContent=t;let csp=false;document.addEventListener('securitypolicyviolation',e=>{if(/eox|googleapis/.test(e.blockedURI))csp=true});
+ const PREV='התצוגה הזאת חוסמת תמונות מאתרים חיצוניים. הורידו את הקובץ ופתחו אותו ב-Chrome, Edge או Safari.',framed=()=>csp||(window.top!==window&&location.protocol!=='file:');
+ const failed=()=>{if(framed())return msg(PREV);$('gmsg').innerHTML='צילום הלוויין לא נטען. <a href="https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/10/415/611.jpg" target="_blank" rel="noopener">פתחו תמונת בדיקה</a>: אם היא נפתחת, חוסם פרסומות או תוסף בדפדפן עוצר את התמונות. אם לא, האתר חסום ברשת או לא זמין כרגע.'};
+ const OKT='ברזולוציה של כ-10 מטר לפיקסל: רואים שכונות, שדות ודרכים, לא בתים בודדים.';
+ const copy=async()=>{if(!base||base==='eox'||!ses)return;const b=map.getBounds(),me=ses;try{const r=await fetch(`${G}/tile/v1/viewport?session=${encodeURIComponent(me)}&key=${encodeURIComponent(key)}&zoom=${Math.round(map.getZoom())}&north=${b.getNorth()}&south=${b.getSouth()}&east=${b.getEast()}&west=${b.getWest()}`);const j=await r.json();if(me===ses)$('gat').innerHTML='<b aria-label="Google Maps">Google Maps</b> '+esc(j.copyright||'')}catch(e){}};
+ const off=()=>{if(tile)map.removeLayer(tile);tile=null;ses=null;base='';map.setMaxZoom(18)};
+ const set=async v=>{const me=++n;off();if(!v||v==='osm')pickStreets(v);theme();msg('');$('gform').hidden=true;if(!v||v==='osm')return;
+  if(v==='eox'){base=v;tile=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg',{maxNativeZoom:14,maxZoom:18}).addTo(map);let ok=0;tile.on('tileload',()=>{if(!ok&&me===n)msg(OKT);ok=1});tile.once('tileerror',()=>setTimeout(()=>{if(me===n&&!ok)failed()},2500));msg('טוען צילום לוויין…');
+   $('gat').innerHTML='<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless https://cloudless.eox.at</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · © OpenStreetMap';theme();return}
+  if(!key){$('gform').hidden=false;msg('כדי להציג את גוגל מפות צריך מפתח משלך. הוא נשלח רק לגוגל.');return}
+  msg('מתחבר לגוגל…');const body={mapType:v==='hybrid'?'satellite':v,language:'he',region:'IL'};if(v==='hybrid'||v==='terrain')body.layerTypes=['layerRoadmap'];
+  try{const r=await fetch(`${G}/v1/createSession?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));if(me!==n)return;
+   if(!r.ok||!j.session){$('gform').hidden=false;msg('גוגל דחתה את הבקשה: '+(j.error?.message||'שגיאה '+r.status));return}
+   ses=j.session;base=v;map.setMaxZoom(20);tile=L.tileLayer(`${G}/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(ses)}&key=${encodeURIComponent(key)}`,{tileSize:j.tileWidth||256,maxZoom:22}).addTo(map);
+   tile.once('tileerror',()=>msg('חלק מאריחי הרקע לא נטענו. ייתכן שנגמרה המכסה או שהמפתח מוגבל.'));msg('');$('gat').innerHTML='<b>Google Maps</b>';$('gat').hidden=false;theme();copy()
+  }catch(e){if(me===n){$('gform').hidden=false;msg(framed()?PREV:'אין חיבור לגוגל. בדקו את האינטרנט ואת המפתח.')}}};
+ $('base').onchange=e=>set(e.target.value);map.on('moveend',copy);
+ $('gform').onsubmit=e=>{e.preventDefault();key=$('gk').value.trim();if(!key)return;$('gk').value='';try{$('grem').checked?localStorage.setItem('ayosh-gkey',key):localStorage.removeItem('ayosh-gkey')}catch(_){}set($('base').value)};
+}
+const files=['wb','oslo','pal','settlements','outposts','context','water','river','barrier','roadrefs','palbuilt','roads','checkpoints','firing','reserves','juris'];let got=0,bad=[];panel();yt();
+Promise.all(files.map(k=>(window.LOCAL_DATA?Promise.resolve(LOCAL_DATA[k]):fetch('data/'+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(j=>{D[k]=j}).catch(()=>bad.push(k)).finally(()=>{got++;$('load').textContent=`נטענו ${got} מתוך ${files.length} שכבות`;if(got===5)build()}))).then(()=>{$('load').hidden=!bad.length;if(bad.length)$('load').textContent='חלק מהשכבות לא נטענו. רעננו את הדף.';panel();yt();build()});
+document.fonts?.ready.then(draw);
+}
+</script>
+</body>
+</html>

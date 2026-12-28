@@ -1,0 +1,10 @@
+import glob,os,re
+os.makedirs('dist',exist_ok=True)
+h=open('docs/index.html').read()
+js=open('sources/package/dist/leaflet.js').read().replace('</script','<\\/script'); js=re.sub(r'//# sourceMappingURL.*','',js)
+css=re.sub(r'url\([^)]*\)','none',open('sources/package/dist/leaflet.css').read())
+d=','.join(f'"{os.path.basename(f)[:-5]}":'+open(f).read().replace('<','\\u003c') for f in sorted(glob.glob('docs/data/*.json')))
+d+=''.join(f',"streets/{os.path.basename(f)[:-5]}":'+open(f).read().replace('<','\\u003c') for f in sorted(glob.glob('docs/streets/*.json')))
+a='<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">';assert a in h;h=h.replace(a,'<style>'+css+'</style>')
+a='<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>';assert a in h;h=h.replace(a,'<script>'+js+'</script>\n<script>window.LOCAL_DATA={'+d+'}</script>')
+open('dist/ayosh-google-maps.html','w').write(h)
